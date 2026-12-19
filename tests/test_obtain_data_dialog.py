@@ -12,17 +12,6 @@ from cartomanic.engine.snapshot_store import SnapshotStore
 from cartomanic.gui import obtain_data_dialog as odd
 
 
-@pytest.fixture
-def root():
-    try:
-        r = tk.Tk()
-    except tk.TclError as exc:
-        pytest.skip(f"Tk indisponível: {exc}")
-    r.withdraw()
-    yield r
-    r.destroy()
-
-
 def _pump_until(root, cond, timeout=10.0):
     end = time.monotonic() + timeout
     while not cond():

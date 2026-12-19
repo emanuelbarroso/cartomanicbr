@@ -10,17 +10,6 @@ from cartomanic.gui.scheme_editor_dialog import SchemeEditorDialog
 
 
 @pytest.fixture
-def root():
-    try:
-        r = tk.Tk()
-    except tk.TclError as exc:
-        pytest.skip(f"Tk indisponível: {exc}")
-    r.withdraw()
-    yield r
-    r.destroy()
-
-
-@pytest.fixture
 def warnings(monkeypatch):
     shown = []
     monkeypatch.setattr(scheme_editor_dialog.messagebox, "showwarning", lambda *a, **k: shown.append(a))

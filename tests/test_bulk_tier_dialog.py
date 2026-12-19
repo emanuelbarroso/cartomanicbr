@@ -12,17 +12,6 @@ UF = "SE"
 
 
 @pytest.fixture
-def root():
-    try:
-        r = tk.Tk()
-    except tk.TclError as exc:
-        pytest.skip(f"Tk indisponível: {exc}")
-    r.withdraw()
-    yield r
-    r.destroy()
-
-
-@pytest.fixture
 def setup(root):
     """Dialog on Sergipe with tiers A/B; first município in A, second in B."""
     project = Project.new("teste")

@@ -15,11 +15,17 @@ ARACAJU_POP_2022 = 602757
 
 @pytest.fixture
 def app():
-    try:
-        from cartomanic.gui.main_window import MainWindow
-        win = MainWindow()
-    except tk.TclError as exc:
-        pytest.skip(f"Tk indisponível: {exc}")
+    from cartomanic.gui.main_window import MainWindow
+    # MainWindow *is* a Tk root, so it can't share the session `root`
+    # fixture; Tcl init occasionally fails to re-read its scripts on
+    # Windows when roots are created back to back -- retry before skipping
+    for attempt in range(3):
+        try:
+            win = MainWindow()
+            break
+        except tk.TclError as exc:
+            if attempt == 2:
+                pytest.skip(f"Tk indisponível: {exc}")
     if geo_source.load_municipios() is None or ibge_source.load_censo_2022() is None:
         win.destroy()
         pytest.skip("dados empacotados indisponíveis")
