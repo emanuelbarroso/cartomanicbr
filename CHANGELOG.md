@@ -5,6 +5,31 @@ Versionamento: [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-19
+
+### Corrigido
+
+- **Editor de esquema: nomes repetidos corrompiam o esquema.** Duas
+  categorias com o mesmo nome (o jeito mais fácil: remover C1 de C1/C2/C3
+  e usar "Adicionar Várias", que criava outro "C3") faziam o Salvar falhar
+  no meio -- o esquema antigo já tinha sido apagado e o novo ficava pela
+  metade. Agora o editor recusa nome repetido (ao adicionar, renomear e
+  salvar), "Adicionar Várias" pula nomes já usados, e gravar o esquema
+  (inclusive via Import JSON) é atômico: ou grava tudo, ou não muda nada.
+- **Import JSON** recusa duas categorias com o mesmo nome, com mensagem
+  clara, junto dos demais erros de validação.
+- **Obtain from Internet: download salvo no dataset errado.** O destino
+  era lido do formulário quando o download *terminava*; trocar o "Tipo de
+  dado" durante o download gravava o resultado em outro dataset (ex.:
+  geometria salva como estimativa de população, quebrando as
+  Estatísticas gerais). O destino agora é fixado ao iniciar, e o
+  formulário fica travado enquanto baixa.
+
+### Testes
+
+- 53 testes (eram 44): esquema atômico e sem nomes repetidos (motor,
+  Import JSON e editor) e destino do download fixo.
+
 ## [1.1.0] - 2026-11-24
 
 ### Adicionado
@@ -102,6 +127,7 @@ Primeira versão pública. Reconstrução completa do legado `pybrmania`.
   import/export de classificação). Camada `gui/` validada manualmente ao
   longo de todo o desenvolvimento.
 
-[Unreleased]: https://github.com/emanuelbarroso/cartomanicbr/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/emanuelbarroso/cartomanicbr/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/emanuelbarroso/cartomanicbr/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/emanuelbarroso/cartomanicbr/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/emanuelbarroso/cartomanicbr/releases/tag/v1.0.0
