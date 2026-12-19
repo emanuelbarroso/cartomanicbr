@@ -5,6 +5,38 @@ Versionamento: [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-19
+
+### Corrigido
+
+- **Atualizar o app apagava os dados baixados pelo usuário.** Downloads e
+  CSVs importados eram gravados dentro da pasta de instalação, e o
+  instalador sobrescrevia o catálogo a cada atualização. Agora os dados
+  do usuário ficam em `%LOCALAPPDATA%\CartomanicBR\data`, fora da
+  instalação -- atualizar ou desinstalar não mexe neles.
+
+### Alterado
+
+- Os dados empacotados mudaram de `data/geo_cache/` pra `data/bundled/` e
+  são só leitura em runtime. Na primeira execução, o app:
+  - **migra** o armazenamento antigo (de uma instalação 1.1.x) pro local
+    novo, com tudo que o usuário tinha baixado desde a última atualização;
+  - **copia** os snapshots empacotados que o usuário ainda não recebeu,
+    sem sobrescrever os dele -- é assim que dataset novo de uma versão
+    futura chega a quem já usa o app. Cada snapshot empacotado é oferecido
+    uma vez só: se o usuário substituir ou apagar, ele não volta.
+- Variável de ambiente `CARTOMANIC_DATA_DIR` pra trocar o local dos dados
+  (usada pelos testes e pra atualizar os dados empacotados).
+
+### Testes
+
+- 65 testes (eram 53): migração, cópia dos dados empacotados (uma vez só,
+  sem sobrescrever, respeitando o buffer cheio) e local dos dados. Os
+  testes nunca tocam o `%LOCALAPPDATA%` real.
+- Testes de janela compartilham uma raiz Tk só: criar e destruir uma por
+  teste fazia o Tcl falhar de vez em quando no Windows, pulando testes
+  aleatoriamente.
+
 ## [1.1.1] - 2026-12-19
 
 ### Corrigido
@@ -127,7 +159,8 @@ Primeira versão pública. Reconstrução completa do legado `pybrmania`.
   import/export de classificação). Camada `gui/` validada manualmente ao
   longo de todo o desenvolvimento.
 
-[Unreleased]: https://github.com/emanuelbarroso/cartomanicbr/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/emanuelbarroso/cartomanicbr/compare/v1.1.2...HEAD
+[1.1.2]: https://github.com/emanuelbarroso/cartomanicbr/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/emanuelbarroso/cartomanicbr/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/emanuelbarroso/cartomanicbr/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/emanuelbarroso/cartomanicbr/releases/tag/v1.0.0
