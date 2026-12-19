@@ -9,6 +9,11 @@ Two datasets, both stored through the standard `SnapshotStore` pattern
   *official* territorial area in km² (var. 6318), one row per município.
 - `ibge_estimativas` -- table 6579: estimated resident population (var.
   9324), long format, one row per (município, year).
+- `ibge_censos_anteriores` -- table 202: resident population (var. 93) of
+  the censuses before 2022 (1991, 2000, 2010), long format like the
+  estimates. Only municípios that existed in each census have a row: the
+  ones created later were still counted inside the município they split
+  from, so each year's total still matches IBGE's.
 
 Rows are keyed by `code_muni` (7-digit IBGE code), matching the geometry.
 """
@@ -25,10 +30,15 @@ from . import geo_source
 
 CENSO_2022_DATASET = "ibge_censo_2022"
 ESTIMATIVAS_DATASET = "ibge_estimativas"
+CENSOS_ANTERIORES_DATASET = "ibge_censos_anteriores"
 
 _API = "https://servicodados.ibge.gov.br/api/v3/agregados"
 _CENSO_TABLE, _VAR_POP, _VAR_AREA = 4714, 93, 6318
 _ESTIM_TABLE, _VAR_POP_ESTIM = 6579, 9324
+_CENSOS_TABLE = 202  # var. 93 too; 1970-2010, by sexo/situação (default: total)
+# 1970/1980 predate most of today's municípios (and the 1988 constitution's
+# new states) -- too few rows to compare with today's map
+_CENSOS_DESDE = 1991
 _TIMEOUT_S = 120
 
 
@@ -108,6 +118,33 @@ def estimativas_from_long(long: pd.DataFrame) -> pd.DataFrame:
     return out.sort_values(["ano", "code_muni"]).reset_index(drop=True)
 
 
+def censos_anteriores_years_available() -> List[int]:
+    """Census years table 202 has from `_CENSOS_DESDE` on (2022 isn't in
+    it: that census lives in table 4714, see `fetch_censo_2022`)."""
+    periods = _get_json(f"{_API}/{_CENSOS_TABLE}/periodos")
+    return sorted(int(p["id"]) for p in periods if _CENSOS_DESDE <= int(p["id"]) < 2022)
+
+
+def fetch_censos_anteriores(years: Optional[Iterable[int]] = None) -> pd.DataFrame:
+    """`code_muni`, `ano`, `populacao` -- one row per (município, census
+    year), only for municípios that existed in that census."""
+    years = sorted(years) if years is not None else censos_anteriores_years_available()
+    if not years:
+        return censos_anteriores_from_long(
+            pd.DataFrame(columns=["code_muni", "variavel", "periodo", "valor"])
+        )
+    periodos = "|".join(str(y) for y in years)
+    url = f"{_API}/{_CENSOS_TABLE}/periodos/{periodos}/variaveis/{_VAR_POP}?localidades=N6[all]"
+    return censos_anteriores_from_long(parse_agregados(_get_json(url)))
+
+
+def censos_anteriores_from_long(long: pd.DataFrame) -> pd.DataFrame:
+    """Same shape as the estimates, minus the placeholder rows IBGE sends
+    for municípios that didn't exist yet in that census."""
+    out = estimativas_from_long(long.astype({"code_muni": "int64", "periodo": "int64"}))
+    return out.dropna(subset=["populacao"]).reset_index(drop=True)
+
+
 def load_censo_2022(store: Optional[SnapshotStore] = None) -> Optional[pd.DataFrame]:
     store = store or geo_source.default_store()
     return store.latest(CENSO_2022_DATASET)
@@ -118,13 +155,22 @@ def load_estimativas(store: Optional[SnapshotStore] = None) -> Optional[pd.DataF
     return store.latest(ESTIMATIVAS_DATASET)
 
 
+def load_censos_anteriores(store: Optional[SnapshotStore] = None) -> Optional[pd.DataFrame]:
+    store = store or geo_source.default_store()
+    return store.latest(CENSOS_ANTERIORES_DATASET)
+
+
 __all__ = [
     "CENSO_2022_DATASET",
     "ESTIMATIVAS_DATASET",
+    "CENSOS_ANTERIORES_DATASET",
     "parse_agregados",
     "fetch_censo_2022",
     "fetch_estimativas",
     "estimativa_years_available",
+    "fetch_censos_anteriores",
+    "censos_anteriores_years_available",
     "load_censo_2022",
     "load_estimativas",
+    "load_censos_anteriores",
 ]

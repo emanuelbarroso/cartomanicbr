@@ -57,3 +57,26 @@ def test_estimativas_long_format_one_row_per_year():
     assert len(df) == 4
     assert df[(df["code_muni"] == 2800308) & (df["ano"] == 2025)]["populacao"].iloc[0] == 607000
     assert pd.isna(df[(df["code_muni"] == 1100015) & (df["ano"] == 2025)]["populacao"].iloc[0])
+
+
+def test_censos_anteriores_drop_municipios_that_did_not_exist_yet():
+    payload = [_var(93, [
+        (2800308, {"1991": "402341", "2010": "571149"}),
+        (1100015, {"1991": "-", "2010": "24392"}),   # created after 1991
+    ])]
+    df = ibge_source.censos_anteriores_from_long(ibge_source.parse_agregados(payload))
+    assert list(df.columns) == ["code_muni", "ano", "populacao"]
+    assert len(df) == 3
+    assert df[df["ano"] == 1991]["code_muni"].tolist() == [2800308]
+    assert df[(df["code_muni"] == 1100015) & (df["ano"] == 2010)]["populacao"].iloc[0] == 24392
+    assert str(df["populacao"].dtype) == "Int64"
+
+
+def test_censos_anteriores_bundled_totals_match_ibge():
+    """The bundled copy (tabela 202): Brazil totals published by IBGE."""
+    df = ibge_source.load_censos_anteriores()
+    if df is None:
+        import pytest
+        pytest.skip("censos anteriores não empacotados")
+    totals = df.groupby("ano")["populacao"].sum().to_dict()
+    assert totals == {1991: 146_825_475, 2000: 169_799_170, 2010: 190_755_799}

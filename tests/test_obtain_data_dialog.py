@@ -54,3 +54,9 @@ def test_switching_dataset_mid_download_still_saves_to_the_original(root, tmp_pa
     finally:
         release.set()
         dialog.destroy()
+
+
+def test_older_censuses_are_an_internet_source():
+    from cartomanic.data import ibge_source
+    ids = [d.id for d in odd._INTERNET_DATASETS]
+    assert ibge_source.CENSOS_ANTERIORES_DATASET in ids

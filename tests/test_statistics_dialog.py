@@ -123,3 +123,26 @@ def test_closing_project_clears_window(app):
     _settle(dlg)
     assert not dlg._trees["brasil"].get_children()
     assert "Nenhum projeto" in dlg.notes_var.get()
+
+
+def test_older_census_source_with_missing_municipios_note(app):
+    dlg = _open(app)
+    options = list(dlg.pop_combo["values"])
+    assert options[0] == CENSO_LABEL
+    assert options[-3:] == ["Censo 2010", "Censo 2000", "Censo 1991"]
+
+    dlg.pop_source_var.set("Censo 2010")
+    dlg.refresh()
+    assert _brasil_row(dlg, "Total")[4] == "190.755.799"
+    assert "Censo 2010: 5 município(s)" in dlg.notes_var.get()
+    assert "Censo 2010" in dlg.source_var.get()
+
+    dlg.pop_source_var.set("Censo 1991")
+    dlg.refresh()
+    assert _brasil_row(dlg, "Total")[4] == "146.825.475"
+    assert _brasil_row(dlg, "Total")[0] == "5.570"   # every município of today's map still counts
+    assert "Censo 1991: 1079 município(s)" in dlg.notes_var.get()
+
+    dlg.pop_source_var.set(CENSO_LABEL)
+    dlg.refresh()
+    assert "ainda não existia" not in dlg.notes_var.get()

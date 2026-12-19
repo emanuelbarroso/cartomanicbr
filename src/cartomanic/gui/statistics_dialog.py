@@ -25,6 +25,7 @@ from ._dialog_utils import center_over
 Context = Tuple[Optional[Project], Tuple[str, Optional[str]]]  # (project, (mode, tier))
 
 CENSO_LABEL = "Censo 2022"
+_CENSO_PREFIX = "Censo "  # older censuses: "Censo 2010", "Censo 2000", ...
 _ESTIMATIVA_PREFIX = "Estimativa "
 _DASH = "—"
 _SWATCH = 12
@@ -78,6 +79,7 @@ class StatisticsDialog(tk.Toplevel):
         self._munis: Optional[pd.DataFrame] = None
         self._censo: Optional[pd.DataFrame] = None
         self._estimativas: Optional[pd.DataFrame] = None
+        self._censos_anteriores: Optional[pd.DataFrame] = None
         self._universe_cache: Dict[str, pd.DataFrame] = {}
         self._swatches: Dict[str, tk.PhotoImage] = {}
         self._trees: Dict[str, ttk.Treeview] = {}
@@ -164,6 +166,7 @@ class StatisticsDialog(tk.Toplevel):
         self._munis = None if munis is None else pd.DataFrame(munis.drop(columns="geometry"))
         self._censo = ibge_source.load_censo_2022()
         self._estimativas = ibge_source.load_estimativas()
+        self._censos_anteriores = ibge_source.load_censos_anteriores()
         self._universe_cache.clear()
 
     def reload_reference_data(self) -> None:
@@ -179,6 +182,9 @@ class StatisticsDialog(tk.Toplevel):
         if self._estimativas is not None and not self._estimativas.empty:
             years = sorted(self._estimativas["ano"].unique(), reverse=True)
             options += [f"{_ESTIMATIVA_PREFIX}{int(y)}" for y in years]
+        if self._censos_anteriores is not None and not self._censos_anteriores.empty:
+            years = sorted(self._censos_anteriores["ano"].unique(), reverse=True)
+            options += [f"{_CENSO_PREFIX}{int(y)}" for y in years]
         return options
 
     def _sync_pop_options(self) -> None:
@@ -193,7 +199,15 @@ class StatisticsDialog(tk.Toplevel):
         if source.startswith(_ESTIMATIVA_PREFIX) and self._estimativas is not None:
             year = int(source[len(_ESTIMATIVA_PREFIX):])
             return self._estimativas.loc[self._estimativas["ano"] == year, ["code_muni", "populacao"]]
+        if source.startswith(_CENSO_PREFIX) and self._censos_anteriores is not None:
+            year = int(source[len(_CENSO_PREFIX):])
+            df = self._censos_anteriores
+            return df.loc[df["ano"] == year, ["code_muni", "populacao"]]
         return None
+
+    @staticmethod
+    def _is_older_census(source: str) -> bool:
+        return source.startswith(_CENSO_PREFIX) and source != CENSO_LABEL
 
     def _universe(self, source: str) -> Optional[pd.DataFrame]:
         if self._munis is None:
@@ -246,6 +260,13 @@ class StatisticsDialog(tk.Toplevel):
                          "em Data > Obtain from Internet.")
         if not result.has_populacao:
             notes.append("População indisponível: obtenha os dados do IBGE em Data > Obtain from Internet.")
+        elif self._is_older_census(source):
+            missing = int((universe["has_geometry"] & universe["populacao"].isna()).sum())
+            if missing:
+                notes.append(
+                    f"{source}: {missing} município(s) do mapa ainda não existia(m) -- aparecem sem "
+                    "população; ela está contada no município de origem, então os totais batem com o IBGE."
+                )
         self.notes_var.set("\n".join(notes))
         pop_src = source or "indisponível"
         self.source_var.set(f"Fonte: IBGE -- área oficial do Censo 2022; população: {pop_src}.")

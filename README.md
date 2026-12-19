@@ -111,6 +111,10 @@ empacotada no repositório.
     residente e área territorial *oficial* (km²) de cada município.
   - **População estimada (IBGE)** — tabela 6579: todos os anos publicados
     depois do Censo (hoje 2024–2026).
+  - **População dos censos anteriores (1991-2010)** — tabela 202:
+    população residente dos Censos 1991, 2000 e 2010. Só tem linha quem já
+    existia naquele censo; quem foi criado depois estava contado dentro do
+    município de origem, então o total de cada ano bate com o do IBGE.
 - Uma cópia de cada um desses datasets vem empacotada no repositório
   (`data/bundled/`), então tudo funciona sem internet.
 - Os dados que o app lê e grava ficam **fora da pasta de instalação**, em
@@ -197,11 +201,13 @@ gráfico na barra)
 - Cache do `GeoDataFrame` carregado (item "3" da discussão de performance)
   não foi implementado — cada troca de estado ainda relê o parquet do
   Brasil inteiro (~0,1s, hoje irrelevante perto do resto).
-- Suite de testes automatizados (44 testes) cobre `engine/`, a leitura
-  das respostas da API do IBGE (sem rede) e smoke tests de GUI da Adição
-  em Série e das Estatísticas gerais (esses abrem janelas Tk de verdade e
-  são pulados onde não há Tk). O resto de `gui/` — canvas, editor de
-  esquema, Preview etc. — continua validado só manualmente.
+- Suite de testes automatizados (69 testes) cobre `engine/`, o
+  armazenamento de dados do usuário (migração/cópia do empacotado), a
+  leitura das respostas da API do IBGE (sem rede) e smoke tests de GUI da
+  Adição em Série, das Estatísticas gerais, do editor de esquema e do
+  Obtain from Internet (esses abrem janelas Tk de verdade e são pulados
+  onde não há Tk). O resto de `gui/` — canvas, Preview etc. — continua
+  validado só manualmente.
 - A soma das áreas oficiais dos municípios dá ~13 mil km² a menos que a
   área do Brasil (provavelmente as lagoas que o IBGE contabiliza à parte);
   os % de área nas Estatísticas usam a soma dos municípios como base.
@@ -212,7 +218,7 @@ gráfico na barra)
 ## Sugestões pra próximos passos
 
 1. Estender os testes de `gui/` pros diálogos que ainda não têm (canvas,
-   editor de esquema, Preview), no mesmo molde de
+   Preview), no mesmo molde de
    `tests/test_statistics_dialog.py`.
 2. Migração leve pra projetos antigos: se `included_states` estiver vazia
    mas existir classificação, inferir os estados a partir dela.

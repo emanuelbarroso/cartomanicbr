@@ -198,6 +198,8 @@ _INTERNET_DATASETS = [
              ibge_source.fetch_censo_2022),
     _Dataset(ibge_source.ESTIMATIVAS_DATASET, "População estimada (IBGE)",
              ibge_source.fetch_estimativas),
+    _Dataset(ibge_source.CENSOS_ANTERIORES_DATASET, "População dos censos anteriores (1991-2010)",
+             ibge_source.fetch_censos_anteriores),
 ]
 
 
@@ -216,7 +218,7 @@ class ObtainFromInternetDialog(_SnapshotBufferDialog):
     def _build_source(self, frm: ttk.Frame) -> None:
         ttk.Label(frm, text="Tipo de dado:").grid(row=self._grid_row(), column=0, sticky="w")
         self.dataset_combo = combo = ttk.Combobox(
-            frm, textvariable=self.dataset_var, state="readonly", width=32,
+            frm, textvariable=self.dataset_var, state="readonly", width=40,
             values=[d.label for d in _INTERNET_DATASETS],
         )
         combo.grid(row=self._next_row - 1, column=1, sticky="w", padx=(6, 0))
