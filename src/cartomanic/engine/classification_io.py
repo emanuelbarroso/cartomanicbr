@@ -116,6 +116,9 @@ def validate_and_parse(data: Any) -> Tuple[str, List[Tier], Dict[int, str]]:
             if not isinstance(sort_order, int):
                 errors.append(f"Categoria '{cat_id}': 'sort_order' ausente ou não é inteiro.")
                 continue
+            if name in id_to_name.values():
+                errors.append(f"Categoria '{cat_id}': nome '{name}' repetido (já usado por outra categoria).")
+                continue
             id_to_name[cat_id] = name
             tiers.append(Tier(name, color, sort_order))
 

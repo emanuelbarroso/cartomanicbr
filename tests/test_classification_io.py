@@ -136,3 +136,17 @@ def test_validate_accepts_hierarchical_kind():
     scheme_kind, tiers, code_to_tier = classification_io.validate_and_parse(data)
     assert scheme_kind == HIERARCHICAL
     assert code_to_tier == {}
+
+
+def test_validate_rejects_two_categories_with_the_same_name():
+    data = {
+        "scheme_kind": DISCRETE,
+        "categories": {
+            "0": {"name": "visitado", "color": "#000000", "sort_order": 0},
+            "1": {"name": "visitado", "color": "#111111", "sort_order": 1},
+        },
+        "classification": {},
+    }
+    with pytest.raises(classification_io.ClassificationImportError) as exc_info:
+        classification_io.validate_and_parse(data)
+    assert any("repetido" in e for e in exc_info.value.errors)

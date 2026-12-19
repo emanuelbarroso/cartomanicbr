@@ -10,7 +10,7 @@ Nothing is written to the project until "Salvar".
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import simpledialog, ttk
+from tkinter import messagebox, simpledialog, ttk
 from tkinter.colorchooser import askcolor
 from typing import Callable, List, Optional
 
@@ -112,6 +112,15 @@ class SchemeEditorDialog(tk.Toplevel):
     def _renumber(self) -> None:
         self._tiers = [Tier(t.name, t.color, i) for i, t in enumerate(self._tiers)]
 
+    def _name_taken(self, name: str, ignore_index: Optional[int] = None) -> bool:
+        """Tier names are the scheme's primary key -- two tiers can't share one."""
+        return any(t.name == name for i, t in enumerate(self._tiers) if i != ignore_index)
+
+    def _warn_name_taken(self, name: str) -> None:
+        messagebox.showwarning(
+            self.title(), f"Já existe uma categoria chamada '{name}'. Escolha outro nome.", parent=self
+        )
+
     def _on_select(self) -> None:
         idx = self._selected_index()
         self.name_var.set(self._tiers[idx].name if idx is not None else "")
@@ -120,6 +129,9 @@ class SchemeEditorDialog(tk.Toplevel):
     def _add_tier(self) -> None:
         name = simpledialog.askstring("Nova categoria", "Nome da categoria:", parent=self)
         if not name or not name.strip():
+            return
+        if self._name_taken(name.strip()):
+            self._warn_name_taken(name.strip())
             return
         _, hex_color = askcolor(parent=self, title="Cor da categoria")
         color = hex_color or "#cccccc"
@@ -139,7 +151,12 @@ class SchemeEditorDialog(tk.Toplevel):
         if not n:
             return
         for _ in range(n):
+            # `C{posição}`, skipping ahead past any name already in use --
+            # after a removal, the next position's name may still be taken
+            # (C1,C2,C3 -> remove C1 -> C2,C3: position 3 is "C3" again)
             position = len(self._tiers) + 1
+            while self._name_taken(f"C{position}"):
+                position += 1
             self._tiers.append(Tier(f"C{position}", "#cccccc", len(self._tiers)))
         self._refresh_list()
 
@@ -191,13 +208,27 @@ class SchemeEditorDialog(tk.Toplevel):
         new_name = self.name_var.get().strip()
         t = self._tiers[idx]
         if new_name and new_name != t.name:
+            if self._name_taken(new_name, ignore_index=idx):
+                self.name_var.set(t.name)
+                self._warn_name_taken(new_name)
+                return
             self._tiers[idx] = Tier(new_name, t.color, t.sort_order)
             self._refresh_list()
             self.tree.selection_set(str(idx))
 
     # --------------------------------------------------------------- save
     def _save(self) -> None:
-        self.project.set_scheme(self._tiers)
+        dupes = Project.duplicate_tier_names(self._tiers)
+        if dupes:
+            messagebox.showerror(
+                self.title(), f"Nome(s) de categoria repetido(s): {', '.join(dupes)}.", parent=self
+            )
+            return
+        try:
+            self.project.set_scheme(self._tiers)
+        except Exception as exc:  # noqa: BLE001 - nothing was written (atomic); tell the user
+            messagebox.showerror(self.title(), f"Falha ao salvar o esquema:\n{exc}", parent=self)
+            return
         self.project.set_scheme_kind(self.kind_var.get())
         if self.on_saved is not None:
             self.on_saved()

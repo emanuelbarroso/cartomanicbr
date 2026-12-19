@@ -1,3 +1,5 @@
+import pytest
+
 from cartomanic.engine.project import DEFAULT_ROOT_LABEL, DISCRETE, HIERARCHICAL, Project, Tier
 
 
@@ -105,3 +107,51 @@ def test_save_without_path_raises():
             pass
     finally:
         p.close()
+
+
+def test_set_scheme_with_duplicate_names_raises_and_keeps_previous_scheme():
+    p = Project.new("t")
+    try:
+        before = [Tier("A", "#000000", 0), Tier("B", "#111111", 1)]
+        p.set_scheme(before)
+        with pytest.raises(ValueError, match="C3"):
+            p.set_scheme([Tier("C2", "#000", 0), Tier("C3", "#111", 1), Tier("C3", "#ccc", 2)])
+        assert p.get_scheme() == before
+    finally:
+        p.close()
+
+
+def test_set_scheme_is_atomic_when_the_database_rejects_a_row():
+    """Even a failure the pre-check doesn't catch must leave nothing half-written."""
+    p = Project.new("t")
+    try:
+        before = [Tier("A", "#000000", 0)]
+        p.set_scheme(before)
+        with pytest.raises(Exception):
+            p.set_scheme([Tier("X", "#000", 0), Tier("Y", None, 1)])  # color NOT NULL
+        assert p.get_scheme() == before
+    finally:
+        p.close()
+
+
+def test_import_scheme_and_classification_is_atomic():
+    p = Project.new("t", scheme_kind=DISCRETE)
+    try:
+        p.set_scheme([Tier("A", "#000000", 0)])
+        p.set_classification(3550308, "A")
+        with pytest.raises(ValueError):
+            p.import_scheme_and_classification(
+                HIERARCHICAL, [Tier("Z", "#000", 0), Tier("Z", "#111", 1)], {2211001: "Z"}
+            )
+        assert p.scheme_kind == DISCRETE
+        assert p.get_scheme() == [Tier("A", "#000000", 0)]
+        assert p.get_tier_for(3550308) == "A"
+        assert p.get_tier_for(2211001) is None
+    finally:
+        p.close()
+
+
+def test_duplicate_tier_names_lists_each_repeated_name_once():
+    tiers = [Tier("A", "#0", 0), Tier("B", "#0", 1), Tier("A", "#0", 2), Tier("A", "#0", 3)]
+    assert Project.duplicate_tier_names(tiers) == ["A"]
+    assert Project.duplicate_tier_names(tiers[:2]) == []

@@ -191,12 +191,49 @@ class Project:
         self.dirty = True
 
     # ------------------------------------------------------------ scheme
-    def set_scheme(self, tiers: list[Tier]) -> None:
+    @staticmethod
+    def duplicate_tier_names(tiers: "list[Tier]") -> "list[str]":
+        """Names used by more than one tier (`tier` is the scheme's primary
+        key), in first-seen order -- `[]` when the scheme is valid."""
+        seen: "set[str]" = set()
+        dupes: "list[str]" = []
+        for t in tiers:
+            if t.name in seen and t.name not in dupes:
+                dupes.append(t.name)
+            seen.add(t.name)
+        return dupes
+
+    def _check_tiers(self, tiers: "list[Tier]") -> None:
+        dupes = self.duplicate_tier_names(tiers)
+        if dupes:
+            raise ValueError(f"nome(s) de categoria repetido(s): {', '.join(dupes)}")
+
+    def _replace_scheme_rows(self, tiers: "list[Tier]") -> None:
         self._con.execute("DELETE FROM scheme")
-        self._con.executemany(
-            "INSERT INTO scheme (tier, color, sort_order) VALUES (?, ?, ?)",
-            [(t.name, t.color, t.sort_order) for t in tiers],
-        )
+        if tiers:
+            self._con.executemany(
+                "INSERT INTO scheme (tier, color, sort_order) VALUES (?, ?, ?)",
+                [(t.name, t.color, t.sort_order) for t in tiers],
+            )
+
+    def _in_transaction(self, work) -> None:
+        """All-or-nothing: either every statement in `work` lands, or the
+        tables are left exactly as they were (DuckDB autocommits each
+        statement otherwise -- a failure halfway through a DELETE+INSERT
+        would leave a half-written scheme behind)."""
+        self._con.begin()
+        try:
+            work()
+        except BaseException:
+            self._con.rollback()
+            raise
+        self._con.commit()
+
+    def set_scheme(self, tiers: list[Tier]) -> None:
+        """Replaces the whole scheme. Raises `ValueError` (and changes
+        nothing) if two tiers share a name."""
+        self._check_tiers(tiers)
+        self._in_transaction(lambda: self._replace_scheme_rows(tiers))
         self.dirty = True
 
     def get_scheme(self) -> list[Tier]:
@@ -244,16 +281,24 @@ class Project:
     ) -> None:
         """Wholesale replace: used by JSON import, where the file is meant
         to be a complete snapshot, not a merge on top of whatever the
-        project already had classified."""
-        self.set_scheme_kind(scheme_kind)
-        self.set_scheme(tiers)
-        self._con.execute("DELETE FROM classification")
-        if code_to_tier:
-            now = datetime.now(timezone.utc)
-            self._con.executemany(
-                "INSERT INTO classification (code_muni, tier, note, updated_at) VALUES (?, ?, '', ?)",
-                [(code, tier, now) for code, tier in code_to_tier.items()],
-            )
+        project already had classified. Atomic, like `set_scheme`: on any
+        error the project is left untouched (scheme kind included)."""
+        if scheme_kind not in _SCHEME_KINDS:
+            raise ValueError(f"unknown scheme kind {scheme_kind!r}; expected one of {_SCHEME_KINDS}")
+        self._check_tiers(tiers)
+
+        def work() -> None:
+            self._replace_scheme_rows(tiers)
+            self._con.execute("DELETE FROM classification")
+            if code_to_tier:
+                now = datetime.now(timezone.utc)
+                self._con.executemany(
+                    "INSERT INTO classification (code_muni, tier, note, updated_at) VALUES (?, ?, '', ?)",
+                    [(code, tier, now) for code, tier in code_to_tier.items()],
+                )
+
+        self._in_transaction(work)
+        self.scheme_kind = scheme_kind
         self.dirty = True
 
     def painted_colors_df(self, mode: str = "all", tier: Optional[str] = None) -> pd.DataFrame:
