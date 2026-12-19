@@ -5,6 +5,26 @@ Versionamento: [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-19
+
+### Adicionado
+
+- **Censos anteriores (1991, 2000, 2010).** Nova fonte em Data > Obtain
+  from Internet, "População dos censos anteriores (1991-2010)", via
+  tabela 202 da API de agregados do IBGE -- uma cópia vem empacotada.
+  Nas Estatísticas gerais, "Censo 2010", "Censo 2000" e "Censo 1991"
+  entram como opções de população. Município que ainda não existia
+  naquele censo aparece sem população, com um aviso dizendo quantos são
+  -- a população dele está no município de origem, então os totais batem
+  com o IBGE (146.825.475 / 169.799.170 / 190.755.799).
+- Quem já usa o app recebe a cópia empacotada sozinho na próxima
+  execução (é o primeiro dataset novo entregue pelo mecanismo da 1.1.2).
+
+### Testes
+
+- 69 testes (eram 65): leitura da tabela 202, totais do Brasil da cópia
+  empacotada, e as novas opções/aviso das Estatísticas gerais.
+
 ## [1.1.2] - 2026-12-19
 
 ### Corrigido
@@ -159,7 +179,8 @@ Primeira versão pública. Reconstrução completa do legado `pybrmania`.
   import/export de classificação). Camada `gui/` validada manualmente ao
   longo de todo o desenvolvimento.
 
-[Unreleased]: https://github.com/emanuelbarroso/cartomanicbr/compare/v1.1.2...HEAD
+[Unreleased]: https://github.com/emanuelbarroso/cartomanicbr/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/emanuelbarroso/cartomanicbr/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/emanuelbarroso/cartomanicbr/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/emanuelbarroso/cartomanicbr/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/emanuelbarroso/cartomanicbr/compare/v1.0.0...v1.1.0
