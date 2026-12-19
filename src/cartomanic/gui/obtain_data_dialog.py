@@ -154,9 +154,17 @@ class _SnapshotBufferDialog(tk.Toplevel):
             return None
         return self._replace_ids[idx]
 
-    def _finish(self, dataset_id: str, df, params: str) -> None:
-        mode = self.mode_var.get()
-        replace_id = self._pick_replace_target() if mode == "replace" else None
+    def _finish(self, dataset_id: str, df, params: str,
+                target: Optional["tuple[str, Optional[str]]"] = None) -> None:
+        """`target` = (mode, replace_id) captured when the job *started*;
+        None reads it from the form now (fine for the synchronous CSV path,
+        wrong for a background download the user may have changed the form
+        under)."""
+        if target is None:
+            mode = self.mode_var.get()
+            replace_id = self._pick_replace_target() if mode == "replace" else None
+        else:
+            mode, replace_id = target
         if mode == "replace" and replace_id is None:
             self.action_btn.configure(state="normal")
             return
@@ -199,11 +207,15 @@ class ObtainFromInternetDialog(_SnapshotBufferDialog):
     def __init__(self, master, store: Optional[SnapshotStore] = None,
                  on_downloaded: Optional[Callable[[str], None]] = None):
         self.dataset_var = tk.StringVar(value=_INTERNET_DATASETS[0].label)
+        # what the running download was started *for* -- (dataset, (mode,
+        # replace_id)); fixed at `_start` so changing the form mid-download
+        # can't send the result to another dataset or snapshot
+        self._job: Optional["tuple[_Dataset, tuple[str, Optional[str]]]"] = None
         super().__init__(master, "Obtain from Internet", store=store, on_downloaded=on_downloaded)
 
     def _build_source(self, frm: ttk.Frame) -> None:
         ttk.Label(frm, text="Tipo de dado:").grid(row=self._grid_row(), column=0, sticky="w")
-        combo = ttk.Combobox(
+        self.dataset_combo = combo = ttk.Combobox(
             frm, textvariable=self.dataset_var, state="readonly", width=32,
             values=[d.label for d in _INTERNET_DATASETS],
         )
@@ -224,10 +236,13 @@ class ObtainFromInternetDialog(_SnapshotBufferDialog):
         if self._worker is not None and self._worker.is_alive():
             return
         dataset = self._current_dataset()
-        if self.mode_var.get() == "replace" and self._pick_replace_target() is None:
+        mode = self.mode_var.get()
+        replace_id = self._pick_replace_target() if mode == "replace" else None
+        if mode == "replace" and replace_id is None:
             return
 
-        self.action_btn.configure(state="disabled")
+        self._job = (dataset, (mode, replace_id))
+        self._set_form_locked(True)
         self.status_var.set("Baixando (pode levar um tempo)...")
 
         def job() -> None:
@@ -241,21 +256,35 @@ class ObtainFromInternetDialog(_SnapshotBufferDialog):
         self._worker.start()
         self.after(self.POLL_MS, self._drain)
 
+    def _set_form_locked(self, locked: bool) -> None:
+        """Freeze every input that decides where the download lands."""
+        self.action_btn.configure(state="disabled" if locked else "normal")
+        self.dataset_combo.configure(state="disabled" if locked else "readonly")
+        self.replace_radio.state(["disabled"] if locked else ["!disabled"])
+        if locked:
+            self.append_radio.state(["disabled"])
+            self.replace_combo.configure(state="disabled")
+        else:
+            self.refresh_buffer_state()  # re-derives append/replace enablement
+
     def _drain(self) -> None:
+        if not self.winfo_exists():  # dialog closed mid-download: drop the result
+            return
         try:
             kind, payload = self._queue.get_nowait()
         except queue.Empty:
             self.after(self.POLL_MS, self._drain)
             return
 
+        dataset, target = self._job
+        self._job = None
+        self._set_form_locked(False)
         if kind == "error":
             self.status_var.set("")
-            self.action_btn.configure(state="normal")
             messagebox.showerror(self.title(), f"Falha ao baixar: {payload}", parent=self)
             return
 
-        dataset = self._current_dataset()
-        self._finish(dataset.id, payload, params=f"fetched via {dataset.id}")
+        self._finish(dataset.id, payload, params=f"fetched via {dataset.id}", target=target)
 
 
 # --------------------------------------------------------------------- csv
