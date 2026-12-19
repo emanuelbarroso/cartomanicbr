@@ -5,6 +5,41 @@ Versionamento: [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-19
+
+### Alterado
+
+- **Geometria atualizada para a Malha Municipal 2025 do IBGE** (via
+  `geobr`), no lugar da de 2022: 5.571 municípios, agora com **Boa
+  Esperança do Norte (MT, 5101837)**, instalado depois do Censo 2022 (o
+  território saiu sobretudo de Nova Ubiratã e Sorriso). Os códigos dos
+  outros 5.570 não mudaram, então classificações e projetos existentes
+  continuam valendo. Estados também passam à malha 2025.
+- Quem já usa o app recebe a geometria nova sozinho na próxima execução;
+  o snapshot de 2022 continua no buffer, se quiser voltar a ele.
+- Obtain from Internet > Municípios baixa a malha 2025.
+
+### Corrigido
+
+- **Download de geometria falhava com "Failed to download v2 metadata".**
+  O `geobr` lista os arquivos pela API do GitHub, que aceita só 60
+  consultas por hora por IP sem login. Quando isso falha, o app agora
+  baixa o mesmo arquivo direto da release de dados do `geobr` (downloads
+  de release não têm esse limite), e se os dois caminhos falharem mostra
+  um só erro claro.
+
+### Estatísticas gerais
+
+- Com o Censo 2022 como fonte, o município criado depois do censo aparece
+  sem população e sem área oficial, com aviso -- os números dele estão nos
+  municípios de origem, então os totais continuam batendo com o IBGE. Nas
+  estimativas (2024 em diante) ele já tem população própria.
+
+### Testes
+
+- 74 testes (eram 69): download de geometria (geobr, alternativa direta,
+  erro único) e o município pós-censo nas Estatísticas gerais.
+
 ## [1.2.0] - 2026-12-19
 
 ### Adicionado
@@ -179,7 +214,8 @@ Primeira versão pública. Reconstrução completa do legado `pybrmania`.
   import/export de classificação). Camada `gui/` validada manualmente ao
   longo de todo o desenvolvimento.
 
-[Unreleased]: https://github.com/emanuelbarroso/cartomanicbr/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/emanuelbarroso/cartomanicbr/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/emanuelbarroso/cartomanicbr/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/emanuelbarroso/cartomanicbr/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/emanuelbarroso/cartomanicbr/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/emanuelbarroso/cartomanicbr/compare/v1.1.0...v1.1.1
