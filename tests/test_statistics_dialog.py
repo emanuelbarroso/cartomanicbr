@@ -11,6 +11,7 @@ from cartomanic.gui.statistics_dialog import CENSO_LABEL, StatisticsDialog
 
 ARACAJU = 2800308
 ARACAJU_POP_2022 = 602757
+BOA_ESPERANCA_DO_NORTE = 5101837  # MT, installed after the 2022 census
 
 
 @pytest.fixture
@@ -70,8 +71,8 @@ def test_opens_with_census_totals(app):
     assert dlg.pop_source_var.get() == CENSO_LABEL
     assert any(o.startswith("Estimativa ") for o in dlg.pop_combo["values"])
     total = _brasil_row(dlg, "Total")
-    assert total[0] == "5.570"
-    assert total[4] == "203.080.756"
+    assert total[0] == "5.571"            # malha 2025: one município more than the census
+    assert total[4] == "203.080.756"      # ...whose people the census counted in its parents
     assert total[6] == "27"
     assert len(dlg._trees["regiao"].get_children()) == 5
     assert len(dlg._trees["estado"].get_children()) == 27
@@ -134,15 +135,26 @@ def test_older_census_source_with_missing_municipios_note(app):
     dlg.pop_source_var.set("Censo 2010")
     dlg.refresh()
     assert _brasil_row(dlg, "Total")[4] == "190.755.799"
-    assert "Censo 2010: 5 município(s)" in dlg.notes_var.get()
+    assert "Censo 2010: 6 município(s)" in dlg.notes_var.get()
     assert "Censo 2010" in dlg.source_var.get()
 
     dlg.pop_source_var.set("Censo 1991")
     dlg.refresh()
     assert _brasil_row(dlg, "Total")[4] == "146.825.475"
-    assert _brasil_row(dlg, "Total")[0] == "5.570"   # every município of today's map still counts
-    assert "Censo 1991: 1079 município(s)" in dlg.notes_var.get()
+    assert _brasil_row(dlg, "Total")[0] == "5.571"   # every município of today's map still counts
+    assert "Censo 1991: 1080 município(s)" in dlg.notes_var.get()
 
-    dlg.pop_source_var.set(CENSO_LABEL)
+
+
+def test_municipio_created_after_2022_census(app):
+    assert BOA_ESPERANCA_DO_NORTE in set(geo_source.load_municipios()["code_muni"].astype(int))
+    dlg = _open(app)
+    dlg.refresh()
+    notes = dlg.notes_var.get()
+    assert "Censo 2022: 1 município(s) do mapa ainda não existia(m)" in notes
+    assert "Área (Censo 2022): 1 município(s)" in notes
+
+    estimates = [o for o in dlg.pop_combo["values"] if o.startswith("Estimativa ")]
+    dlg.pop_source_var.set(estimates[0])     # the estimates already have it
     dlg.refresh()
     assert "ainda não existia" not in dlg.notes_var.get()

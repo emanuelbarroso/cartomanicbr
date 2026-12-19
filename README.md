@@ -106,7 +106,12 @@ empacotada no repositório.
 - Data > Obtain from Internet (com buffer de até 5 snapshots, escolha de
   substituir ou adicionar) e Obtain from CSV (mesmo mecanismo, fonte
   local). Fontes de internet disponíveis:
-  - **Municípios** — geometria via `geobr`.
+  - **Municípios** — geometria via `geobr`, Malha Municipal 2025 do IBGE
+    (5.571 municípios, já com Boa Esperança do Norte/MT; as "áreas
+    operacionais" Lagoa Mirim e Lagoa dos Patos ficam de fora). Se o
+    `geobr` não conseguir listar os arquivos (a API do GitHub aceita só 60
+    consultas por hora por IP sem login), o app baixa o mesmo arquivo direto
+    da release de dados do `geobr`.
   - **População e área (Censo 2022)** — IBGE, tabela 4714: população
     residente e área territorial *oficial* (km²) de cada município.
   - **População estimada (IBGE)** — tabela 6579: todos os anos publicados
@@ -155,8 +160,11 @@ gráfico na barra)
   seu %, mais em quantas UFs a categoria aparece (Brasil e Regiões).
 - Linhas: uma por categoria (com a cor), "Sem classificação" e "Total";
   os % são sempre relativos ao Total do grupo e somam 100%.
-- População selecionável: Censo 2022 ou qualquer ano de estimativa
-  disponível.
+- População selecionável: Censo 2022, censos anteriores ou qualquer ano
+  de estimativa disponível. Município do mapa criado depois de um censo
+  aparece sem população (e, no caso do Censo 2022, sem área oficial), com
+  um aviso -- o número dele está no município de origem, então os totais
+  batem com o IBGE.
 - Checkbox "Só estados incluídos no projeto" restringe tudo aos estados
   da árvore.
 - Esquema hierárquico segue o modo do mapa: `=` mostra só a categoria
@@ -201,7 +209,7 @@ gráfico na barra)
 - Cache do `GeoDataFrame` carregado (item "3" da discussão de performance)
   não foi implementado — cada troca de estado ainda relê o parquet do
   Brasil inteiro (~0,1s, hoje irrelevante perto do resto).
-- Suite de testes automatizados (69 testes) cobre `engine/`, o
+- Suite de testes automatizados (74 testes) cobre `engine/`, o
   armazenamento de dados do usuário (migração/cópia do empacotado), a
   leitura das respostas da API do IBGE (sem rede) e smoke tests de GUI da
   Adição em Série, das Estatísticas gerais, do editor de esquema e do

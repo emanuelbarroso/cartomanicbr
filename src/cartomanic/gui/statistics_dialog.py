@@ -206,8 +206,10 @@ class StatisticsDialog(tk.Toplevel):
         return None
 
     @staticmethod
-    def _is_older_census(source: str) -> bool:
-        return source.startswith(_CENSO_PREFIX) and source != CENSO_LABEL
+    def _is_census(source: str) -> bool:
+        """Any census (2022 included) -- unlike the estimates, a census
+        only has the municípios that existed on its date."""
+        return source == CENSO_LABEL or source.startswith(_CENSO_PREFIX)
 
     def _universe(self, source: str) -> Optional[pd.DataFrame]:
         if self._munis is None:
@@ -258,9 +260,16 @@ class StatisticsDialog(tk.Toplevel):
         if not result.has_area:
             notes.append("Área oficial indisponível: obtenha \"População e área (Censo 2022)\" "
                          "em Data > Obtain from Internet.")
+        else:
+            no_area = int((universe["has_geometry"] & universe["area_km2"].isna()).sum())
+            if no_area:
+                notes.append(
+                    f"Área (Censo 2022): {no_area} município(s) do mapa criado(s) depois do censo "
+                    "aparece(m) sem área; ela está contada no município de origem, então os totais batem."
+                )
         if not result.has_populacao:
             notes.append("População indisponível: obtenha os dados do IBGE em Data > Obtain from Internet.")
-        elif self._is_older_census(source):
+        elif self._is_census(source):
             missing = int((universe["has_geometry"] & universe["populacao"].isna()).sum())
             if missing:
                 notes.append(

@@ -210,7 +210,7 @@ def compute(
     if len(no_geom) and no_geom["populacao"].notna().any():
         codes = ", ".join(str(c) for c in sorted(no_geom["code_muni"]))
         notes.append(
-            f"{len(no_geom)} município(s) sem geometria no mapa (criado(s) após 2022: {codes}): "
+            f"{len(no_geom)} município(s) sem geometria no mapa (criado(s) depois da malha usada: {codes}): "
             "só a população entra nos totais, em \"Sem classificação\"."
         )
 
