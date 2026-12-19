@@ -44,6 +44,8 @@ python -m pytest tests/ -q
 src/cartomanic/
   data/
     geo_source.py       # geobr -> SnapshotStore -> GeoDataFrame pra desenhar
+    user_store.py       # onde ficam os dados do usuário (+ migração/seed do empacotado)
+    bundled/            # dados empacotados com o app (só leitura em runtime)
     ibge_source.py      # API de agregados do IBGE -> população e área oficial
   engine/
     snapshot_store.py   # armazenamento com retenção (máx. 5 versões por dataset)
@@ -110,7 +112,13 @@ empacotada no repositório.
   - **População estimada (IBGE)** — tabela 6579: todos os anos publicados
     depois do Censo (hoje 2024–2026).
 - Uma cópia de cada um desses datasets vem empacotada no repositório
-  (`data/geo_cache/`), então tudo funciona sem internet.
+  (`data/bundled/`), então tudo funciona sem internet.
+- Os dados que o app lê e grava ficam **fora da pasta de instalação**, em
+  `%LOCALAPPDATA%\CartomanicBR\data` -- atualizar ou desinstalar o app
+  nunca apaga o que o usuário baixou/importou. Na primeira execução, os
+  dados empacotados são copiados pra lá (e datasets novos de versões
+  futuras chegam do mesmo jeito, sem sobrescrever os do usuário).
+  `CARTOMANIC_DATA_DIR` muda esse local (ver `data/user_store.py`).
 - Ilhas distantes (Fernando de Noronha/PE, Trindade e Martim Vaz/ES — essa
   é só *parte* do polígono de Vitória) são detectadas automaticamente
   (dissolve de geometria + teste de distância real, não uma lista de nomes

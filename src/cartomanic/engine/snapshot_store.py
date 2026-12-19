@@ -12,6 +12,7 @@ force a choice once the buffer is full.
 """
 from __future__ import annotations
 
+import shutil
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -68,6 +69,10 @@ class SnapshotStore:
                 )
                 """
             )
+            # ids of snapshots copied in from another store (the bundled
+            # data shipped with the app) -- each is offered once, ever, so
+            # a snapshot the user later replaced or deleted never comes back
+            con.execute("CREATE TABLE IF NOT EXISTS seeded (id TEXT PRIMARY KEY)")
 
     # -------------------------------------------------------------- read
     def list(self, dataset: str) -> list[SnapshotInfo]:
@@ -102,6 +107,55 @@ class SnapshotStore:
         if is_geo:
             return gpd.read_parquet(path)
         return pd.read_parquet(path)
+
+    @staticmethod
+    def read_catalog(root: Union[str, Path]) -> "list[tuple]":
+        """Every snapshot row of the store at *root* -- (id, dataset,
+        fetched_at, row_count, params, is_geo), oldest first -- opened
+        read-only, so it works on a store we must not write to (the
+        bundled data inside the install dir). `[]` if there is none."""
+        db = Path(root) / "catalog.duckdb"
+        if not db.exists():
+            return []
+        con = duckdb.connect(str(db), read_only=True)
+        try:
+            return con.execute(
+                "SELECT id, dataset, fetched_at, row_count, params, is_geo "
+                "FROM snapshots ORDER BY fetched_at ASC"
+            ).fetchall()
+        finally:
+            con.close()
+
+    def has(self, snapshot_id: str) -> bool:
+        with self._connect() as con:
+            row = con.execute("SELECT 1 FROM snapshots WHERE id = ?", [snapshot_id]).fetchone()
+        return row is not None
+
+    def seeded_ids(self) -> "set[str]":
+        with self._connect() as con:
+            return {r[0] for r in con.execute("SELECT id FROM seeded").fetchall()}
+
+    def mark_seeded(self, snapshot_id: str) -> None:
+        with self._connect() as con:
+            con.execute(
+                "INSERT INTO seeded (id) VALUES (?) ON CONFLICT (id) DO NOTHING", [snapshot_id]
+            )
+
+    def adopt(self, src_root: Union[str, Path], row: tuple) -> None:
+        """Copy one snapshot (a `read_catalog` row) from the store at
+        *src_root* into this one, keeping its id and original `fetched_at`
+        -- so a newer snapshot the user fetched still counts as `latest`.
+        Ignores the buffer limit: callers check `can_append` first."""
+        snapshot_id, dataset, fetched_at, row_count, params, is_geo = row
+        src = Path(src_root) / "files" / f"{snapshot_id}.parquet"
+        dst = self._files_dir / f"{snapshot_id}.parquet"
+        shutil.copyfile(src, dst)
+        with self._connect() as con:
+            con.execute(
+                "INSERT INTO snapshots (id, dataset, fetched_at, row_count, params, is_geo) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                [snapshot_id, dataset, fetched_at, row_count, params, is_geo],
+            )
 
     # ------------------------------------------------------------- write
     def append(self, dataset: str, df: AnyFrame, params: str = "") -> SnapshotInfo:

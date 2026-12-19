@@ -158,6 +158,34 @@ binário por binário com UPX nos `.dll`/`.pyd` já otimizados.
   entre versões -- é como o Windows reconhece "é o mesmo app, versão
   diferente" pra upgrade/desinstalação funcionarem direito.
 
+## Dados empacotados x dados do usuário
+
+`src/cartomanic/data/bundled/` vai pra dentro da instalação
+(`_internal/cartomanic/data/bundled/`) e é **só leitura** em runtime --
+o instalador sobrescreve essa pasta a cada atualização. Tudo que o app
+grava vai pra `%LOCALAPPDATA%\CartomanicBR\data` (ver
+`src/cartomanic/data/user_store.py`), que o instalador nunca toca.
+
+- **Por que a pasta mudou de nome** (`geo_cache` -> `bundled`, na 1.1.2):
+  até a 1.1.1 os downloads do usuário eram gravados *dentro* da instalação,
+  em `data/geo_cache/`, e cada atualização sobrescrevia o `catalog.duckdb`
+  dali (perdendo o registro do que o usuário baixou). Com o nome novo, o
+  instalador 1.1.2+ não toca mais no `geo_cache` antigo, e o app migra o
+  que estiver lá pro local novo na primeira execução.
+- **Atualizar os dados empacotados** (mantenedor): rode o app em
+  desenvolvimento apontando o armazenamento pra pasta do repositório,
+  baixe pelo Data > Obtain from Internet e commite o resultado:
+
+  ```bash
+  CARTOMANIC_DATA_DIR=src/cartomanic/data/bundled python -m cartomanic
+  ```
+
+  Um snapshot empacotado novo (id novo) é copiado pro armazenamento de
+  cada usuário na próxima execução, se ainda houver vaga no buffer de 5
+  daquele dataset. Substituir um snapshot empacotado mantendo o id **não**
+  chega a quem já tinha recebido aquele id -- use "Adicionar novo
+  snapshot" pra publicar dado atualizado.
+
 ## Próximos passos (fora desta rodada)
 
 - Ícone customizado pro `.exe`/instalador (hoje usa o ícone padrão do

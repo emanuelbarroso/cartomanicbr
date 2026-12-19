@@ -21,12 +21,14 @@ from PyInstaller.utils.hooks import collect_all
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(SPEC)), ".."))
 SRC = os.path.join(REPO_ROOT, "src")
-GEO_CACHE = os.path.join(SRC, "cartomanic", "data", "geo_cache")
+BUNDLED_DATA = os.path.join(SRC, "cartomanic", "data", "bundled")
 
 pyogrio_datas, pyogrio_binaries, pyogrio_hidden = collect_all("pyogrio")
 
 datas = [
-    (GEO_CACHE, "cartomanic/data/geo_cache"),
+    # read-only data shipped with the app -- NOT the old "geo_cache" path, so
+    # an upgrade never overwrites a pre-1.1.2 user catalog (see user_store.py)
+    (BUNDLED_DATA, "cartomanic/data/bundled"),
 ] + pyogrio_datas
 
 binaries = list(pyogrio_binaries)

@@ -7,22 +7,33 @@ directly; it asks this module for "whatever the latest snapshot says".
 """
 from __future__ import annotations
 
-import os
+import threading
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Set
 
 import geopandas as gpd
 
 from ..engine.snapshot_store import SnapshotStore
+from . import user_store
 
 MUNICIPIOS_DATASET = "municipios"
 ESTADOS_DATASET = "estados"
 
-_DEFAULT_CACHE_ROOT = Path(__file__).resolve().parent / "geo_cache"
+_prepared: Set[Path] = set()
+_prepare_lock = threading.Lock()
 
 
 def default_store() -> SnapshotStore:
-    return SnapshotStore(_DEFAULT_CACHE_ROOT)
+    """The user's data store (see `cartomanic.data.user_store`): outside
+    the install dir, so upgrades never touch it. Migrated/seeded from the
+    bundled data the first time it's used in this process."""
+    root = user_store.user_data_root()
+    with _prepare_lock:
+        if root not in _prepared:
+            store = user_store.prepare_user_store(root)
+            _prepared.add(root)
+            return store
+    return SnapshotStore(root)
 
 
 def fetch_municipios(year: int = 2022, *, simplified: bool = True) -> gpd.GeoDataFrame:

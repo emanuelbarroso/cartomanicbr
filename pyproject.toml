@@ -37,4 +37,4 @@ packages = [
 include-package-data = true
 
 [tool.setuptools.package-data]
-"cartomanic" = ["data/geo_cache/**"]
+"cartomanic" = ["data/bundled/**"]
